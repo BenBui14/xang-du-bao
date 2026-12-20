@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XăngDựBáo — Dự báo Giá Xăng Dầu Việt Nam & Bản đồ Cây Xăng</title>
+  <meta name="description" content="Nền tảng dự báo giá xăng dầu Việt Nam cập nhật hàng giờ, so sánh giá Petrolimex/PVOIL, tải dữ liệu lịch sử 10 năm và định vị cây xăng chính xác." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+
+  <!-- ==================== MANDATORY LOGIN / REGISTER VIEW ==================== -->
+  <main id="auth-view" class="auth-shell">
+    <section class="auth-hero">
+      <div class="brand-mark">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+            <path d="M9 14l2-2 2 2 3-3"/>
+          </svg>
+        </span>
+        <span>XăngDựBáo.vn</span>
+      </div>
+
+      <div>
+        <h1>Dự báo giá xăng Việt Nam chuẩn xác theo từng giờ.</h1>
+        <p>
+          Theo dõi sát biến động dầu Brent, MOPS Singapore và tỷ giá USD/VND trước mỗi kỳ điều chỉnh 15:00 thứ Năm. Đăng nhập để sử dụng miễn phí hoặc nâng cấp Pro mở khóa dự báo biên độ hẹp và bộ dữ liệu 10 năm.
+        </p>
+        <ul class="auth-feature-list">
+          <li><span class="auth-feature-dot">✓</span><span><strong>Miễn phí sau khi đăng nhập:</strong> Bảng giá Vùng 1 & Vùng 2, dự báo xu hướng cơ bản, so sánh Petrolimex/PVOIL và bản đồ cây xăng GPS thực tế.</span></li>
+          <li><span class="auth-feature-dot">★</span><span><strong>Gói Pro trả phí:</strong> Dự báo độ chính xác cao (±55 đ/lít), phân rã yếu tố MOPS/Quỹ BOG và tải toàn bộ dữ liệu lịch sử 10 năm (CSV/JSON).</span></li>
+          <li><span class="auth-feature-dot">↻</span><span><strong>Cập nhật liên tục:</strong> Tự động đồng bộ dữ liệu thị trường năng lượng hàng giờ và lưu lịch sử đối chiếu minh bạch.</span></li>
+        </ul>
+      </div>
+
+      <div style="font-size: 12px; color: #94a3b8;">
+        Dữ liệu tham khảo phục vụ cá nhân & doanh nghiệp vận tải tại Việt Nam.
+      </div>
+    </section>
+
+    <section class="auth-panel">
+      <div class="auth-card">
+        <div class="auth-tabs" role="tablist">
+          <button id="auth-tab-login" class="auth-tab active" onclick="switchAuthMode('login')">Đăng nhập</button>
+          <button id="auth-tab-register" class="auth-tab" onclick="switchAuthMode('register')">Tạo tài khoản</button>
+        </div>
+
+        <div id="auth-error" class="alert-msg alert-error hidden" role="alert"></div>
+
+        <form id="auth-form" onsubmit="handleAuthSubmit(event)">
+          <div id="register-name-wrap" class="form-group hidden">
+            <label class="form-label" for="auth-name">Họ và tên</label>
+            <input id="auth-name" class="input" type="text" placeholder="Nguyễn Văn A" autocomplete="name" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="auth-email">Email</label>
+            <input id="auth-email" class="input" type="email" placeholder="ban@email.com" required autocomplete="email" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="auth-password">Mật khẩu</label>
+            <input id="auth-password" class="input" type="password" placeholder="Tối thiểu 6 ký tự" required minlength="6" autocomplete="current-password" />
+          </div>
+          <button id="auth-submit-btn" type="submit" class="btn btn-primary btn-block">Đăng nhập</button>
+        </form>
+
+        <div class="demo-box">
+          <div class="demo-box-title">Dùng nhanh tài khoản mẫu để trải nghiệm 2 gói:</div>
+          <div class="demo-grid">
+            <button type="button" class="btn btn-outline btn-sm" onclick="quickDemoLogin('free@xangdubao.vn', '123456')">
+              Thử gói Free
+            </button>
+            <button type="button" class="btn btn-pro btn-sm" onclick="quickDemoLogin('pro@xangdubao.vn', '123456')">
+              Thử gói Pro ★
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MAIN AUTHENTICATED APP ==================== -->
+  <div id="app-view" class="container hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+            <path d="M9 14l2-2 2 2 3-3"/>
+          </svg>
+        </span>
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:16px;">XăngDựBáo</strong>
+            <span id="user-plan-badge" class="plan-badge free">Gói Free</span>
+          </div>
+          <div id="last-sync-text" class="topbar-sub">Đang tải dữ liệu thị trường...</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="segmented" role="group" aria-label="Chọn vùng giá">
+          <button id="region-1-btn" class="active" onclick="setRegion(1)">Vùng 1</button>
+          <button id="region-2-btn" onclick="setRegion(2)">Vùng 2</button>
+        </div>
+
+        <button id="btn-refresh-market" class="btn btn-outline btn-sm" onclick="refreshMarketNow()" title="Cập nhật dữ liệu dầu thế giới & tỷ giá ngay">
+          ↻ Cập nhật
+        </button>
+
+        <button id="btn-open-upgrade" class="btn btn-pro btn-sm" onclick="openUpgradeModal()">
+          Nâng cấp Pro ★
+        </button>
+
+        <button id="btn-downgrade-demo" class="btn btn-outline btn-sm hidden" onclick="downgradeToFreeDemo()" title="Chuyển về Free để test phân quyền">
+          Test gói Free
+        </button>
+
+        <span id="user-name-label" style="font-size:12.5px; color:var(--text-muted); font-weight:600;"></span>
+        <button class="btn btn-outline btn-sm" onclick="handleLogout()">Đăng xuất</button>
+      </div>
+    </header>
+
+    <nav class="nav-tabs" aria-label="Menu chính">
+      <button class="nav-tab active" data-tab="overview" onclick="switchTab('overview')">Tổng quan & Dự báo</button>
+      <button class="nav-tab" data-tab="history" onclick="switchTab('history')">Biểu đồ & Data 10 năm</button>
+      <button class="nav-tab" data-tab="stations" onclick="switchTab('stations')">Giá hãng & Bản đồ Cây xăng</button>
+      <button class="nav-tab" data-tab="news" onclick="switchTab('news')">Tin tức thị trường</button>
+      <button class="nav-tab" data-tab="accuracy" onclick="switchTab('accuracy')">Độ chính xác</button>
+      <button class="nav-tab" data-tab="tools" onclick="switchTab('tools')">Tính tiền & Nhắc lịch</button>
+    </nav>
+
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="section-stack">
+      <div class="grid-hero">
+        <div class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:16px;">
+          <div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+              <span id="rec-badge" class="badge badge-warn">XU HƯỚNG TĂNG</span>
+              <span id="cycle-meta" style="font-size:12.5px; color:var(--text-soft);">Kỳ điều chỉnh gần nhất: ...</span>
+            </div>
+            <h2 id="rec-headline" style="font-size:20px; margin:0 0 8px; letter-spacing:-0.02em;">Đang tải khuyến nghị...</h2>
+            <p id="rec-detail" style="margin:0; color:var(--text-muted); font-size:13.5px;"></p>
+          </div>
+
+          <div id="market-drivers-grid" class="grid-4"></div>
+        </div>
+
+        <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-soft);">
+              Đếm ngược kỳ điều chỉnh
+            </div>
+            <div id="next-thu-label" style="font-size:12.5px; color:var(--text-muted); margin-top:4px;">15:00 Thứ Năm tuần này</div>
+          </div>
+
+          <div class="countdown-grid">
+            <div class="cd-cell"><div id="cd-d" class="cd-num tabular-nums">00</div><div class="cd-lbl">Ngày</div></div>
+            <div class="cd-cell"><div id="cd-h" class="cd-num tabular-nums">00</div><div class="cd-lbl">Giờ</div></div>
+            <div class="cd-cell"><div id="cd-m" class="cd-num tabular-nums">00</div><div class="cd-lbl">Phút</div></div>
+            <div class="cd-cell"><div id="cd-s" class="cd-num tabular-nums">00</div><div class="cd-lbl">Giây</div></div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <button class="btn btn-outline btn-sm" onclick="switchTab('stations')">Tìm cây xăng GPS</button>
+            <button class="btn btn-primary btn-sm" onclick="switchTab('history')">Data 10 năm →</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0; font-size:15px;">Dự báo chi tiết (<span class="region-text">Vùng 1</span>)</h3>
+          <span id="precision-label" style="font-size:12px; color:var(--text-soft);"></span>
+        </div>
+        <div id="fuel-cards" class="grid-3"></div>
+      </div>
+
+      <!-- Pro High-Accuracy Breakdown -->
+      <div id="pro-breakdown-container"></div>
+    </section>
+
+    <!-- TAB 2: HISTORY CHART & 10-YEAR EXPORT -->
+    <section id="tab-history" class="section-stack hidden">
+      <div class="card">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px;">
+          <div>
+            <h3 style="margin:0; font-size:16px;">Biểu đồ lịch sử giá xăng VN & Dầu Brent</h3>
+            <div id="history-subtitle" style="font-size:12.5px; color:var(--text-soft); margin-top:2px;">Dữ liệu đồng bộ từ SQLite</div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+            <select id="hist-fuel" class="select" style="width:auto; padding:7px 10px;" onchange="renderHistoryChart()">
+              <option value="ron95">Xăng RON 95-III</option>
+              <option value="e5ron92">Xăng E5 RON 92</option>
+              <option value="diesel">Dầu Diesel 0.05S</option>
+            </select>
+
+            <div class="segmented" id="hist-range-group">
+              <button data-range="6m" onclick="loadHistory('6m')">6 tháng</button>
+              <button data-range="1y" class="active" onclick="loadHistory('1y')">1 năm</button>
+              <button data-range="3y" onclick="loadHistory('3y')">3 năm ★</button>
+              <button data-range="10y" onclick="loadHistory('10y')">10 năm ★</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <div id="history-chart-svg" style="min-width:600px;"></div>
+          <div id="history-tooltip" class="chart-tooltip hidden"></div>
+        </div>
+      </div>
+
+      <!-- 10-Year Historical Data Export Card -->
+      <div class="card" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px;">
+        <div style="max-width:620px;">
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+            <h3 style="margin:0; font-size:16px;">Tải bộ dữ liệu lịch sử giá xăng 10 năm (2016–2026)</h3>
+            <span class="plan-badge pro">Chỉ dành cho Pro ★</span>
+          </div>
+          <p style="margin:0; font-size:13px; color:var(--text-muted);">
+            Bao gồm toàn bộ hơn 390 kỳ điều chỉnh: giá bán lẻ Vùng 1 & Vùng 2 (RON 95-III, E5 RON 92, Diesel), giá dầu Brent, tỷ giá USD/VND, Quỹ BOG và sai số dự báo — sẵn sàng cho Excel, Python, Power BI.
+          </p>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+          <button class="btn btn-primary" onclick="downloadTenYearData('csv')">⬇ Tải file CSV (Excel)</button>
+          <button class="btn btn-outline" onclick="downloadTenYearData('json')">⬇ Tải file JSON</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BRANDS & REAL LEAFLET GAS STATION MAP -->
+    <section id="tab-stations" class="section-stack hidden">
+      <div class="card" style="padding:0; overflow:hidden;">
+        <div style="padding:18px 20px; border-bottom:1px solid var(--border); display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px;">
+          <div>
+            <h3 style="margin:0; font-size:15.5px;">So sánh giá các hãng xăng dầu (<span class="region-text">Vùng 1</span>)</h3>
+            <div style="font-size:12px; color:var(--text-soft); margin-top:2px;">Petrolimex • PVOIL • Saigon Petro • Mipec</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Thương hiệu</th>
+                <th>RON 95-V</th>
+                <th>RON 95-III</th>
+                <th>E5 RON 92</th>
+                <th>Diesel 0.05S</th>
+                <th>Tiện ích</th>
+              </tr>
+            </thead>
+            <tbody id="brands-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:14px;">
+          <div>
+            <h3 style="margin:0; font-size:15.5px;">Bản đồ cây xăng thực tế (OpenStreetMap + GPS)</h3>
+            <div id="station-source-label" style="font-size:12px; color:var(--text-soft); margin-top:2px;">Tọa độ chính xác xung quanh vị trí của bạn</div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            <button class="btn btn-primary btn-sm" onclick="locateUserGPS()">📍 Định vị GPS của tôi</button>
+            <select id="city-preset" class="select" style="width:auto; padding:7px 10px;" onchange="selectCityPreset()">
+              <option value="21.0285,105.8542">Hà Nội (Hoàn Kiếm)</option>
+              <option value="21.0156,105.8142">Hà Nội (Đống Đa – Cầu Giấy)</option>
+              <option value="10.7852,106.6939">TP.HCM (Quận 1 – Quận 3)</option>
+              <option value="16.0605,108.2138">Đà Nẵng (Hải Châu)</option>
+              <option value="10.0342,105.7876">Cần Thơ (Ninh Kiều)</option>
+              <option value="20.8449,106.6881">Hải Phòng (Ngô Quyền)</option>
+            </select>
+            <select id="station-radius" class="select" style="width:auto; padding:7px 10px;" onchange="reloadStationsAtCurrentCenter()">
+              <option value="2000">Bán kính 2 km</option>
+              <option value="3500" selected>Bán kính 3,5 km</option>
+              <option value="6000">Bán kính 6 km</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="station-layout">
+          <div id="leaflet-map"></div>
+          <div id="station-list" class="station-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MARKET NEWS -->
+    <section id="tab-news" class="section-stack hidden">
+      <div id="news-grid" class="grid-2"></div>
+    </section>
+
+    <!-- TAB 5: ACCURACY -->
+    <section id="tab-accuracy" class="section-stack hidden">
+      <div class="grid-3" id="accuracy-kpis"></div>
+      <div class="card" style="padding:0; overflow:hidden;">
+        <div style="padding:18px 20px; border-bottom:1px solid var(--border);">
+          <h3 style="margin:0; font-size:15.5px;">Đối chiếu Dự báo vs. Thực tế (12 kỳ gần nhất)</h3>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kỳ điều chỉnh</th>
+                <th>Dự báo (RON 95)</th>
+                <th>Thực tế công bố</th>
+                <th>Sai số tuyệt đối</th>
+                <th>Đánh giá</th>
+              </tr>
+            </thead>
+            <tbody id="accuracy-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: CALCULATOR & ALERTS -->
+    <section id="tab-tools" class="grid-2 hidden">
+      <div class="card">
+        <h3 style="margin:0 0 6px; font-size:15.5px;">Tính nhanh chi phí đổ xăng</h3>
+        <p style="margin:0 0 16px; font-size:12.5px; color:var(--text-soft);">So sánh tiền đổ hôm nay so với sau 15:00 Thứ Năm</p>
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div>
+            <label class="form-label" for="calc-fuel">Loại nhiên liệu</label>
+            <select id="calc-fuel" class="select" onchange="updateCalculator()">
+              <option value="ron95">Xăng RON 95-III</option>
+              <option value="e5ron92">Xăng E5 RON 92</option>
+              <option value="diesel">Dầu Diesel 0.05S</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" for="calc-liters">Số lít đổ</label>
+            <input id="calc-liters" class="input tabular-nums" type="number" min="1" max="500" value="42" oninput="updateCalculator()" />
+          </div>
+        </div>
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div class="kpi-tile"><div class="kpi-label">Đổ hôm nay</div><div id="calc-today" class="kpi-value tabular-nums">—</div></div>
+          <div class="kpi-tile"><div class="kpi-label">Dự kiến sau T5</div><div id="calc-next" class="kpi-value tabular-nums">—</div></div>
+        </div>
+        <div id="calc-diff" class="alert-msg alert-success" style="margin:0;"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 6px; font-size:15.5px;">Đăng ký nhắc lịch đổ xăng tự động</h3>
+        <p style="margin:0 0 16px; font-size:12.5px; color:var(--text-soft);">Lưu cấu hình cảnh báo vào tài khoản của bạn</p>
+        <div id="alert-form-msg" class="alert-msg hidden"></div>
+        <form onsubmit="submitAlertForm(event)">
+          <div class="form-group">
+            <label class="form-label" for="alert-channel">Kênh nhận</label>
+            <select id="alert-channel" class="select">
+              <option value="Telegram">Telegram</option>
+              <option value="Zalo">Zalo</option>
+              <option value="Email">Email</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="alert-contact">Địa chỉ / Số điện thoại / @username</label>
+            <input id="alert-contact" class="input" type="text" placeholder="@username hoặc email" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="alert-threshold">Điều kiện cảnh báo</label>
+            <select id="alert-threshold" class="select">
+              <option>Chỉ báo khi dự báo tăng từ +300 đ/lít trở lên</option>
+              <option>Báo mọi biến động ±200 đ/lít</option>
+              <option>Gửi bản tin định kỳ mỗi sáng Thứ Tư</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">Lưu đăng ký cảnh báo</button>
+        </form>
+        <div id="saved-alerts-list" style="margin-top:14px; font-size:12.5px; color:var(--text-muted);"></div>
+      </div>
+    </section>
+
+    <footer class="footer-note">
+      <span><strong>Miễn trừ trách nhiệm:</strong> Dự báo mang tính tham khảo từ dữ liệu thị trường năng lượng quốc tế, không phải công bố chính thức của Liên Bộ Công Thương – Tài chính.</span>
+      <span>XăngDựBáo • Cập nhật tự động hàng giờ</span>
+    </footer>
+  </div>
+
+  <!-- ==================== UPGRADE PRO MODAL ==================== -->
+  <div id="upgrade-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeUpgradeModal()">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <span class="plan-badge pro">Nâng cấp XăngDựBáo Pro ★</span>
+        <button class="btn btn-outline btn-sm" onclick="closeUpgradeModal()">Đóng ✕</button>
+      </div>
+      <h3 style="margin:0 0 8px; font-size:18px;">Mở khóa dự báo chuẩn xác cao & Data 10 năm</h3>
+      <p style="margin:0 0 16px; font-size:13px; color:var(--text-muted);">
+        Dành cho nhà phân tích, doanh nghiệp vận tải và người dùng muốn biên độ dự báo hẹp (±55 đ/lít) cùng toàn bộ dữ liệu lịch sử từ 2016 đến 2026.
+      </p>
+
+      <div class="grid-2" style="margin-bottom:16px;">
+        <button id="plan-monthly-btn" type="button" class="station-item active" onclick="selectBillingCycle('monthly')">
+          <div style="font-weight:700;">Gói Tháng</div>
+          <div style="font-size:18px; font-weight:700; margin:4px 0;" class="tabular-nums">99.000 đ<span style="font-size:12px; font-weight:400;">/tháng</span></div>
+          <div style="font-size:12px; color:var(--text-soft);">Linh hoạt hủy bất kỳ lúc nào</div>
+        </button>
+        <button id="plan-yearly-btn" type="button" class="station-item" onclick="selectBillingCycle('yearly')">
+          <div style="font-weight:700;">Gói Năm <span class="badge badge-down" style="margin-left:4px;">Tiết kiệm 25%</span></div>
+          <div style="font-size:18px; font-weight:700; margin:4px 0;" class="tabular-nums">890.000 đ<span style="font-size:12px; font-weight:400;">/năm</span></div>
+          <div style="font-size:12px; color:var(--text-soft);">Chỉ ~74.000 đ/tháng</div>
+        </button>
+      </div>
+
+      <div id="order-payment-box" class="kpi-tile hidden" style="margin-bottom:14px;">
+        <div style="font-weight:700; margin-bottom:6px;">Thông tin chuyển khoản VietQR (Tự động duyệt):</div>
+        <div id="order-details" style="font-size:12.5px; color:var(--text-muted); line-height:1.7;"></div>
+        <button class="btn btn-pro btn-block" style="margin-top:12px;" onclick="confirmDemoPayment()">
+          ✓ Xác nhận đã chuyển khoản (Kích hoạt Pro ngay — Demo)
+        </button>
+      </div>
+
+      <button id="btn-create-order" class="btn btn-primary btn-block" onclick="createProOrder()">
+        Tạo mã thanh toán VietQR →
+      </button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
